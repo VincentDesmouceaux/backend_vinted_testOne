@@ -27,7 +27,9 @@ function calculatePrice(price) {
 function checkIntent(intent, order) {
   return intent && intent.livemode === false &&
     intent.metadata?.orderId === String(order._id) &&
-    intent.amount === order.amountCents && intent.currency === order.currency;
+    intent.amount === order.amountCents && intent.currency === order.currency &&
+    Array.isArray(intent.payment_method_types) &&
+    intent.payment_method_types.length === 1 && intent.payment_method_types[0] === "card";
 }
 
 function publicOrder(order) {
@@ -72,7 +74,7 @@ function makePaymentService({ store, stripe, now = () => Date.now() }) {
       }
       intent = await stripe.paymentIntents.create({
         amount: order.amountCents, currency: order.currency,
-        payment_method_types: ["card"],
+        allowed_payment_method_types: ["card"],
         metadata: { orderId: String(order._id) },
       }, { idempotencyKey: "vinted-test-order-" + String(order._id) });
       if (!checkIntent(intent, order)) throw new PaymentError(503, "Paiement a verifier.");

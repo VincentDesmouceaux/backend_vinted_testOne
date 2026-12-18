@@ -16,7 +16,9 @@ function fixture({ price = 10.99, offerOwner = seller, offerExists = true } = {}
     create: async (params, options) => {
       calls++;
       assert.equal(options.idempotencyKey, "vinted-test-order-" + orderId);
-      return intent ||= { ...params, id: "pi_test", livemode: false, status: "requires_payment_method", client_secret: "mock_secret" };
+      assert.deepEqual(params.allowed_payment_method_types, ["card"]);
+      assert.equal(Object.hasOwn(params, "payment_method_types"), false);
+      return intent ||= { ...params, payment_method_types: ["card"], id: "pi_test", livemode: false, status: "requires_payment_method", client_secret: "mock_secret" };
     },
     retrieve: async () => intent,
   } };
@@ -108,4 +110,17 @@ test("concurrence simulee: deux appels du meme acheteur, meme intent", async () 
   const results = await Promise.all([f.create(), f.create()]);
   assert.equal(results[0].orderId, results[1].orderId);
   assert.equal(results[0].clientSecret, results[1].clientSecret);
+});
+
+test("Stripe ne doit pas elargir la liste des moyens de paiement", async () => {
+  const f = fixture();
+  await f.create();
+  f.intent.payment_method_types = ["card", "link"];
+  await assert.rejects(f.create(), { status: 503 });
+});
+test("Webhook ne doit pas valider un intent utilisant un moyen non autorise", async () => {
+  const f = fixture();
+  await f.create();
+  await assert.rejects(f.svc.onEvent(f.event({ payment_method_types: ["sepa_debit"] })), { status: 409 });
+  assert.equal(f.paid, 0);
 });

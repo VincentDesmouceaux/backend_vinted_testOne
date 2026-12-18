@@ -35,7 +35,7 @@ function createPaymentRoutes(env = process.env) {
     async reserve(fields) {
       try {
         return await Order.findOneAndUpdate({ offer: fields.offer },
-          { $setOnInsert: fields }, { upsert: true, new: true, runValidators: true }).lean();
+          { $setOnInsert: fields }, { upsert: true, returnDocument: "after", runValidators: true }).lean();
       } catch (e) {
         if (e.code !== 11000) throw e;
         const existing = await Order.findOne({ offer: fields.offer }).lean();
@@ -45,7 +45,7 @@ function createPaymentRoutes(env = process.env) {
     },
     attachIntent: (id, paymentIntentId) => Order.findOneAndUpdate({
       _id: id, $or: [{ paymentIntentId: { $exists: false } }, { paymentIntentId }],
-    }, { $set: { paymentIntentId } }, { new: true }).lean(),
+    }, { $set: { paymentIntentId } }, { returnDocument: "after" }).lean(),
     markPaid: (id, paymentIntentId) => Order.updateOne(
       { _id: id, paymentIntentId, status: "pending" },
       { $set: { status: "paid", paidAt: new Date() } }),

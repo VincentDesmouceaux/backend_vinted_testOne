@@ -56,3 +56,12 @@ ne sont pas implementes. Pas de Stripe Connect ni de transfert aux vendeurs.
 Le hachage historique SHA256 reste a migrer vers Argon2id/scrypt; les anciens
 tokens doivent etre revoques si les logs ont ete exposes.
 Ce code n'est pas valide pour les encaissements reels.
+
+## Compatibilite API Stripe Endive et ulterieures
+
+Stripe ne permet plus l'envoi du parametre payment_method_types depuis
+l'API 2026-09-30.endive. Cette implementation utilise allowed_payment_method_types
+pour restreindre le paiement a la carte, et verifie la liste calculee en reponse.
+Le champ payment_method_types est conserve uniquement en lecture.
+Aucun autre moyen de paiement n'est active automatiquement par cette migration.
+Le sandbox Stripe doit avoir le paiement par carte active.
