@@ -36,12 +36,33 @@ app.use(offerRoutes);
 // Route paiement Stripe
 app.post("/payment", async (req, res) => {
   try {
-    console.log("PAYMENT BODY:", req.body);
+
 
     const { amount, currency, description, stripeToken } = req.body;
 
+    const amountInCents = Math.round(Number(amount) * 100);
+
+    if (
+      typeof amount !== "number" ||
+      !Number.isFinite(amount) ||
+      !Number.isSafeInteger(amountInCents) ||
+      amountInCents < 50 ||
+      amountInCents > 99999999
+    ) {
+      return res.status(400).json({
+        message: "Invalid payment amount"
+      });
+    }
+
+    if (currency && currency !== "eur") {
+      return res.status(400).json({
+        message: "Unsupported currency"
+      });
+    }
+
+
     const response = await stripe.charges.create({
-      amount,
+      amount: amountInCents,
       currency: currency || "eur",
       description,
       source: stripeToken,
@@ -57,6 +78,10 @@ app.post("/payment", async (req, res) => {
 });
 
 // Catch-all pour les routes inconnues
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 app.all("/{*splat}", (req, res) => {
   res.status(404).json({ message: "This route doesn't exist" });
 });
