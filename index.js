@@ -57,7 +57,7 @@ app.post("/payment", async (req, res) => {
 });
 
 // Catch-all pour les routes inconnues
-app.all("*", (req, res) => {
+app.all("/{*splat}", (req, res) => {
   res.status(404).json({ message: "This route doesn't exist" });
 });
 
