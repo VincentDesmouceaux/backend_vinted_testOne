@@ -10,6 +10,8 @@ const app = express();
 
 // Middlewares globaux
 app.use(cors());
+const paymentV2 = require("./routes/payment-v2")();
+app.use("/payment/v2/webhook", paymentV2.webhook);
 app.use(express.json());
 
 // Préparation au changement de Mongoose 7 (supprime le warning)
@@ -34,6 +36,9 @@ app.use(userRoutes);
 app.use(offerRoutes);
 
 // Route paiement Stripe
+app.use("/payment/v2", paymentV2.api);
+app.post("/payment", (_req, res) => res.status(410).json({ message: "Ancien paiement desactive." }));
+
 app.post("/payment", async (req, res) => {
   try {
 
