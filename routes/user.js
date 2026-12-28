@@ -10,6 +10,10 @@ router.post("/user/signup", async (req, res) => {
   const { username, email, password, newsletter } = req.body;
 
   try {
+    if (![username, email, password].every(value => typeof value === "string" && value.trim()) ||
+        username.length > 100 || email.length > 254 || password.length > 1024) {
+      return res.status(400).json({ message: "Champs utilisateur invalides." });
+    }
     const isMailExistInDb = await User.findOne({ email: email });
 
     if (isMailExistInDb !== null) {
@@ -44,7 +48,7 @@ router.post("/user/signup", async (req, res) => {
     });
     await newUser.save();
 
-    console.log(newUser);
+    // Ne jamais journaliser hash, sel ou token.
     res.json({
       _id: newUser._id,
       token: newUser.token,
@@ -53,7 +57,7 @@ router.post("/user/signup", async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: "Requete utilisateur impossible." });
   }
 });
 
@@ -62,7 +66,8 @@ router.post("/user/login", async (req, res) => {
     const { email, password } = req.body;
 
     // 1) Vérifier les champs
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" ||
+        !email || !password || email.length > 254 || password.length > 1024) {
       return res.status(400).json({ message: "Email et mot de passe requis" });
     }
 
@@ -92,8 +97,8 @@ router.post("/user/login", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("LOGIN ERROR:", error);
-    return res.status(500).json({ message: error.message });
+    console.error("LOGIN ERROR");
+    return res.status(500).json({ message: "Requete utilisateur impossible." });
   }
 });
 

@@ -6,9 +6,9 @@ const isAuthenticated = require("../middlewares/isAuthenticated");
 const cloudinary = require("cloudinary").v2;
 
 cloudinary.config({
-  cloud_name: "duonbvcpi",
-  api_key: "745913231429459",
-  api_secret: "UxiWWLwVPxi6Q64lbqc_JDg8S-E",
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
   secure: true,
 });
 
@@ -23,10 +23,27 @@ const Offer = require("../models/Offer");
 router.post(
   "/offer/publish",
   isAuthenticated,
-  fileUpload(),
+  fileUpload({ limits: { fileSize: 5 * 1024 * 1024 }, abortOnLimit: true }),
   async (req, res) => {
     try {
-      const pictureConverted = convertToBase64(req.files.picture);
+      if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+        return res.status(503).json({ message: "Service image indisponible." });
+      }
+      const uploadedPicture = req.files?.picture;
+      if (!uploadedPicture || Array.isArray(uploadedPicture) || uploadedPicture.truncated ||
+          uploadedPicture.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(uploadedPicture.mimetype)) {
+        return res.status(400).json({ message: "Image JPEG, PNG ou WebP requise (5 Mo maximum)." });
+      }
+      const rawPrice = req.body?.price;
+      if (typeof rawPrice !== "string" && typeof rawPrice !== "number") {
+        return res.status(400).json({ message: "Prix invalide." });
+      }
+      const numericPrice = Number(rawPrice);
+      if (!Number.isFinite(numericPrice) || numericPrice <= 0 ||
+          numericPrice > 999987.99 || Math.abs(numericPrice * 100 - Math.round(numericPrice * 100)) > 0.000001) {
+        return res.status(400).json({ message: "Prix invalide." });
+      }
+      const pictureConverted = convertToBase64(uploadedPicture);
 
       const result = await cloudinary.uploader.upload(pictureConverted, {
         folder: "/vinted",
@@ -47,7 +64,7 @@ router.post(
       const newOffer = new Offer({
         product_name: title,
         product_description: description,
-        product_price: price,
+        product_price: numericPrice,
         product_details: [
           { MARQUE: brand },
           { TAILLE: size },
@@ -64,7 +81,7 @@ router.post(
       //console.log(newOffer);
       res.json(newOffer);
     } catch (error) {
-      res.status(400).json({ message: error.message });
+      res.status(400).json({ message: "Requete annonce invalide." });
     }
   }
 );
@@ -73,9 +90,21 @@ router.get("/offers", async (req, res) => {
   try {
     const { title, priceMin, priceMax, sort, page } = req.query;
 
+    for (const value of [priceMin, priceMax]) {
+      if (value !== undefined && (typeof value !== "string" || !value.trim() ||
+          !Number.isFinite(Number(value)) || Number(value) < 0)) {
+        return res.status(400).json({ message: "Filtre de prix invalide." });
+      }
+    }
+    if (priceMin !== undefined && priceMax !== undefined && Number(priceMin) > Number(priceMax)) {
+      return res.status(400).json({ message: "Filtre de prix invalide." });
+    }
     const filters = {};
     if (title) {
-      filters.product_name = new RegExp(title, "i");
+      if (typeof title !== "string" || title.length > 100) {
+        return res.status(400).json({ message: "Recherche invalide." });
+      }
+      filters.product_name = new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     }
 
     if (priceMin) {
@@ -107,6 +136,9 @@ router.get("/offers", async (req, res) => {
       pageRequired = Number(page);
     }
 
+    if (!Number.isSafeInteger(pageRequired) || pageRequired < 1 || pageRequired > 1000) {
+      return res.status(400).json({ message: "Page invalide." });
+    }
     const skip = (pageRequired - 1) * limit;
 
     const offers = await Offer.find(filters)
@@ -121,7 +153,7 @@ router.get("/offers", async (req, res) => {
 
     res.json({ count: offerCount, offers: offers });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: "Requete annonce invalide." });
   }
 });
 
@@ -134,7 +166,7 @@ router.get("/offer/:id", async (req, res) => {
     );
     res.json(offer);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: "Requete annonce invalide." });
   }
 });
 
